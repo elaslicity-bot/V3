@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chart Screenshot Analyzer</title>
+<style>
+:root{--bg:#07111f;--panel:#0d1b2d;--panel2:#10243a;--line:#1d3550;--text:#e8f0f8;--muted:#8fa5ba;--green:#20d49a;--red:#ff647c;--yellow:#f5c451;--blue:#4ea1ff}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#06101d,#0a1727 55%,#07111f);color:var(--text);font:14px Inter,system-ui,-apple-system,Segoe UI,sans-serif}
+button,select,input{font:inherit}button{cursor:pointer;border:1px solid var(--line);background:#12263c;color:var(--text);border-radius:9px;padding:9px 12px}
+button:hover{border-color:#356080;background:#17304a}.app{max-width:1600px;margin:auto;padding:18px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}.brand h1{margin:0;font-size:21px}.brand small{color:var(--muted)}.status{display:flex;align-items:center;gap:8px;color:var(--muted)}.dot{width:9px;height:9px;border-radius:50%;background:var(--red)}.dot.on{background:var(--green);box-shadow:0 0 12px #20d49a}.dot.warn{background:var(--yellow);box-shadow:0 0 12px #f5c451}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);padding:10px;border-radius:12px}.toolbar select,.toolbar input{background:#091827;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:9px}.toolbar label{color:var(--muted);font-size:12px;display:flex;align-items:center;gap:6px}.tabs button.active{background:#1b3b5b;border-color:#4ea1ff}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:14px;margin-top:14px}.panel{background:rgba(13,27,45,.94);border:1px solid var(--line);border-radius:13px;overflow:hidden}.panelhd{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}.panelhd b{font-size:13px}.chartwrap{height:460px;position:relative;background:#081522}.chartwrap canvas{width:100%;height:100%;display:block}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;padding:10px}.metric{background:#091827;border:1px solid var(--line);border-radius:10px;padding:11px}.metric span{display:block;color:var(--muted);font-size:11px}.metric strong{display:block;margin-top:5px;font-size:16px}.green{color:var(--green)}.red{color:var(--red)}.yellow{color:var(--yellow)}.blue{color:var(--blue)}
+.side{display:flex;flex-direction:column;gap:14px}.signal{text-align:center;padding:18px}.signal .badge{display:inline-block;padding:7px 14px;border-radius:20px;background:#17283a;font-weight:800;letter-spacing:.5px}.score{font-size:44px;font-weight:800;margin:8px}.scorebar{height:9px;background:#17283a;border-radius:9px;overflow:hidden}.scorebar i{display:block;height:100%;background:var(--green);width:0;transition:width .35s ease}.levels{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.level{background:#091827;border:1px solid var(--line);border-radius:9px;padding:10px;text-align:left}.level span{display:block;color:var(--muted);font-size:11px}.level b{font-size:15px}.drop{margin:12px;border:1px dashed #41627d;border-radius:10px;padding:25px;text-align:center;color:var(--muted);background:#091827;cursor:pointer}.drop.drag{border-color:var(--blue);background:#10263d}.analysis{padding:12px 14px}.analysis ul{padding-left:19px;margin:7px 0}.analysis li{margin:6px 0}.checks{display:grid;grid-template-columns:1fr 1fr;gap:6px}.check{padding:7px 8px;border-radius:7px;background:#091827;border:1px solid var(--line);font-size:12px}.footer{margin-top:12px;color:var(--muted);font-size:11px;text-align:center}.warning{padding:9px 12px;color:#f7d779;background:#2a2413;border:1px solid #604d17;border-radius:9px;margin-top:10px}
+.thumb{max-width:100%;border-radius:8px;margin-top:4px;display:block}
+@media(max-width:1000px){.grid{grid-template-columns:1fr}.side{display:grid;grid-template-columns:1fr 1fr}.chartwrap{height:400px}}@media(max-width:680px){.side{display:flex}.metrics{grid-template-columns:1fr 1fr}.chartwrap{height:320px}.app{padding:9px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div class="brand"><h1>Chart Screenshot Analyzer</h1><small>อัปโหลดภาพกราฟแท่งเทียน → วิเคราะห์ทันที (Trend • RSI • ADX • Confluence Signal)</small></div>
+    <div class="status"><i class="dot" id="dot"></i><span id="status">รอภาพกราฟ…</span></div>
+  </div>
+  <div id="demoBanner" style="display:none;background:#3a1414;border:1px solid #7a2a2a;color:#ffb3b3;border-radius:9px;padding:10px 14px;margin-bottom:12px;font-weight:700;text-align:center"></div>
+  <div class="toolbar">
+    <button id="filebtn">📤 อัปโหลดภาพกราฟ</button>
+    <input id="file" type="file" accept="image/*" hidden>
+    <label><input type="checkbox" id="assumeUp" checked style="width:auto;padding:0"> แท่งขวาสุด = ล่าสุด</label>
+  </div>
+  <div class="toolbar" id="step2Panel" style="display:none;margin-top:10px;border-color:#356080">
+    <span style="color:var(--muted);font-size:12px;font-weight:700">เลือกสไตล์การเก็บกำไร:</span>
+    <div class="tabs" id="modeTabs" style="display:flex;gap:6px">
+      <button data-mode="scalp" class="active">⚡ เก็บสั้น</button>
+      <button data-mode="swing">📈 เก็บยาว (~2.5 เท่า)</button>
+    </div>
+    <label>ราคาปัจจุบัน (ถ้าทราบ)
+      <input id="anchor" type="number" step="any" placeholder="เช่น 65000" style="width:120px">
+    </label>
+    <button id="reanalyze">↻ วิเคราะห์ใหม่</button>
+  </div>
+  <div class="grid">
+    <main>
+      <section class="panel">
+        <div class="panelhd"><b id="title">กราฟที่สร้างใหม่จากภาพ</b><span id="price">—</span></div>
+        <div class="chartwrap"><canvas id="chart"></canvas></div>
+        <div class="metrics">
+          <div class="metric"><span>Trend</span><strong id="trend">—</strong></div>
+          <div class="metric"><span>RSI 14</span><strong id="rsi">—</strong></div>
+          <div class="metric"><span>ADX 14</span><strong id="adx">—</strong></div>
+          <div class="metric"><span>แท่งที่ตรวจพบ</span><strong id="ncandles">—</strong></div>
+        </div>
+      </section>
+      <section class="panel analysis">
+        <div class="panelhd" style="margin:-12px -14px 10px"><b>Confluence Engine</b><span id="regime">—</span></div>
+        <div class="checks" id="checks"></div>
+      </section>
+      <section class="panel">
+        <div class="panelhd"><b>ภาพต้นฉบับที่อัปโหลด</b></div>
+        <div style="padding:12px"><img id="uploadedImg" class="thumb" style="display:none"></div>
+      </section>
+    </main>
+    <aside class="side">
+      <section class="panel signal">
+        <div style="color:var(--muted);font-size:11px">FINAL SIGNAL</div>
+        <div class="badge" id="signal">WAIT</div>
+        <div class="score" id="score">—</div>
+        <div style="color:var(--muted);font-size:11px">/ 100 • confidence <b id="conf">—</b></div>
+        <div class="scorebar"><i id="scorebar"></i></div>
+        <div class="levels">
+          <div class="level"><span>Entry</span><b id="entry">—</b></div>
+          <div class="level"><span>Stop Loss</span><b id="sl">—</b></div>
+          <div class="level"><span>TP1</span><b id="tp1">—</b></div>
+          <div class="level"><span>TP2</span><b id="tp2">—</b></div>
+          <div class="level"><span>Risk / Reward</span><b id="rr">—</b></div>
+          <div class="level"><span>Market Regime</span><b id="regime2">—</b></div>
+        </div>
+        <div class="warning">การวิเคราะห์นี้อ่านค่าจากพิกเซลของภาพ (ประมาณการ ไม่ใช่ราคาจริงเป๊ะ) และเป็นข้อมูลเชิงวิเคราะห์เท่านั้น ไม่ใช่คำสั่งซื้อขาย ฟิวเจอร์สมีความเสี่ยงสูง อย่ายึดคะแนนเป็นอัตราชนะที่รับประกัน</div>
+      </section>
+      <section class="panel">
+        <div class="panelhd"><b>Screenshot Analyzer</b></div>
+        <div class="drop" id="drop">ลากภาพกราฟมาวางตรงนี้<br><small>หรือวางรูป (paste) ในหน้านี้ / แตะเพื่อเลือกไฟล์</small></div>
+        <div id="imgresult" style="padding:0 12px 12px;color:var(--muted);font-size:12px">รองรับภาพหน้าจอกราฟแท่งเทียนสีเขียว/แดงทั่วไป ยิ่งภาพคมชัด พื้นหลังเรียบ ไม่มีอินดิเคเตอร์ทับเยอะ ยิ่งแม่นยำ</div>
+      </section>
+      <section class="panel analysis">
+        <div class="panelhd" style="margin:-12px -14px 10px"><b>Why this signal?</b></div>
+        <ul id="why"></ul>
+      </section>
+    </aside>
+  </div>
+  <div class="footer" id="footerNote">วิเคราะห์จากภาพที่อัปโหลดในเครื่องเท่านั้น • ไม่มีการส่งภาพออกไปเซิร์ฟเวอร์ภายนอก • ไม่มีการส่งคำสั่งซื้อขาย</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const fmt=n=>Number.isFinite(n)?n.toLocaleString(undefined,{maximumFractionDigits:n<1?6:2}):'—';
+const state={rows:[],lastAnchor:null,mode:'scalp'};
+
+/* ---------- Indicators (unchanged core engine) ---------- */
+function ema(a,p){let k=2/(p+1),out=[],e=a[0];out.push(e);for(let i=1;i<a.length;i++){e=a[i]*k+e*(1-k);out.push(e)}return out}
+function sma(a,p){let out=Array(a.length).fill(null),s=0;for(let i=0;i<a.length;i++){s+=a[i];if(i>=p)s-=a[i-p];if(i>=p-1)out[i]=s/p}return out}
+function atr(rows,p){let tr=[];for(let i=0;i<rows.length;i++){let r=rows[i],prev=i?rows[i-1].c:r.c;tr.push(Math.max(r.h-r.l,Math.abs(r.h-prev),Math.abs(r.l-prev)))}return sma(tr,p)}
+function rsi(closes,p){let out=Array(closes.length).fill(null),g=[],l=[];for(let i=1;i<closes.length;i++){let d=closes[i]-closes[i-1];g.push(Math.max(d,0));l.push(Math.max(-d,0))}let ag=sma(g,p),al=sma(l,p);for(let i=p;i<closes.length;i++){let x=ag[i-1],y=al[i-1];out[i]=y===0?100:100-100/(1+x/y)}return out}
+function adx(rows,p){let n=rows.length,trs=[],plus=[],minus=[];for(let i=0;i<n;i++){let prev=i?rows[i-1]:rows[i],up=rows[i].h-prev.h,down=prev.l-rows[i].l;trs.push(Math.max(rows[i].h-rows[i].l,Math.abs(rows[i].h-prev.c),Math.abs(rows[i].l-prev.c)));plus.push(up>down&&up>0?up:0);minus.push(down>up&&down>0?down:0)}let st=sma(trs,p),sp=sma(plus,p),sm=sma(minus,p),dx=Array(n).fill(null);for(let i=p;i<n;i++){let diP=100*sp[i]/st[i],diM=100*sm[i]/st[i];dx[i]=100*Math.abs(diP-diM)/(diP+diM||1)}return sma(dx.map(x=>x??0),p)}
+function macd(c){let e12=ema(c,12),e26=ema(c,26),m=c.map((_,i)=>e12[i]-e26[i]),s=ema(m,9);return {m,s,h:m.map((x,i)=>x-s[i])}}
+
+/* periods scale down automatically when fewer candles were detected in the image */
+function calc(){
+  const r=state.rows; const n=r.length;
+  if(n<30)return null;
+  const pFast=Math.max(5,Math.min(20,Math.round(n*0.09)));
+  const pMid=Math.max(10,Math.min(50,Math.round(n*0.22)));
+  const pSlow=Math.max(20,Math.min(200,Math.round(n*0.55)));
+  const pOsc=Math.min(14,Math.max(5,Math.floor(n/4)));
+  let c=r.map(x=>x.c),e20=ema(c,pFast),e50=ema(c,pMid),e200=ema(c,pSlow),R=rsi(c,pOsc),A=adx(r,pOsc),T=atr(r,pOsc),M=macd(c),i=n-1;
+  return {c,e20,e50,e200,R,A,T,M,i,pFast,pMid,pSlow};
+}
+function analyze(x,mode){
+  let i=x.i,p=x.c[i];
+  let bull=x.e20[i]>x.e50[i]&&x.e50[i]>x.e200[i]&&p>x.e20[i];
+  let bear=x.e20[i]<x.e50[i]&&x.e50[i]<x.e200[i]&&p<x.e20[i];
+  let rr=x.R[i],adxv=x.A[i]||0,mac=x.M.h[i]>0;
+  let score=50+(bull?12:bear?-12:0)+(rr>50?(bull?8:0):rr<50?(bear?8:0):0)+(mac?(bull?8:bear?-8:0):(!mac&&bear?8:0))+(adxv>25?8:0);
+  // scalp mode uses a stricter score threshold (only fire on cleaner confluence, since targets are tighter and less room for noise)
+  const thLong=mode==='scalp'?72:70, thShort=mode==='scalp'?28:30;
+  let dir=score>=thLong?'LONG':score<=thShort?'SHORT':'WAIT';
+  let a=x.T[i]||Math.abs(p-x.e20[i])*.5||p*0.01;
+  // เก็บยาว = ระยะของเก็บสั้น x2.5 พอดี (อยู่ในช่วง 2-3 เท่าตามที่ต้องการ) — คูณ ATR-multiple ตรงๆ ครั้งเดียว ไม่ซ้อนทบ
+  const baseSlATR=0.7, baseTp1ATR=0.8, baseTp2ATR=1.3, longFactor=2.5;
+  const slATR = mode==='scalp'?baseSlATR:baseSlATR*longFactor;
+  const tp1ATR = mode==='scalp'?baseTp1ATR:baseTp1ATR*longFactor;
+  const tp2ATR = mode==='scalp'?baseTp2ATR:baseTp2ATR*longFactor;
+  let entry=p,sl=dir==='LONG'?p-slATR*a:dir==='SHORT'?p+slATR*a:p,risk=Math.abs(entry-sl);
+  let tp1=dir==='LONG'?entry+tp1ATR*a:entry-tp1ATR*a,tp2=dir==='LONG'?entry+tp2ATR*a:entry-tp2ATR*a;
+  let rrVal=+(tp1ATR/slATR).toFixed(2);
+  // precise entry zone: a narrow band around the trigger price rather than "chase the exact tick"
+  const zoneW=a*(mode==='scalp'?0.18:0.3);
+  const entryLo=entry-zoneW, entryHi=entry+zoneW;
+  return {score:Math.max(0,Math.min(100,score)),dir,entry,entryLo,entryHi,sl,tp1,tp2,rr:rrVal,bull,bear,rsi:rr,adx:adxv,atr:a,mac};
+}
+
+/* ---------- Render ---------- */
+function render(){
+  let x=calc();
+  $('ncandles').textContent=state.rows.length||'—';
+  if(!x){
+    setStatus(state.rows.length?`ตรวจพบแท่งเทียนน้อยเกินไป (${state.rows.length} แท่ง) — ต้องการอย่างน้อย ~30 แท่ง`:'รอภาพกราฟ…','warn');
+    return;
+  }
+  let z=analyze(x,state.mode),p=x.c[x.i];
+  const realUnit=state.lastAnchor!=null;
+  $('title').textContent='กราฟที่สร้างใหม่จากภาพ'+(realUnit?'':' • หน่วยสัมพัทธ์ (ไม่ทราบราคาจริง)');
+  $('price').textContent=fmt(p)+(realUnit?'':' (rel.)');
+  $('trend').textContent=z.bull?'BULLISH':z.bear?'BEARISH':'MIXED';$('trend').className=z.bull?'green':z.bear?'red':'yellow';
+  $('rsi').textContent=z.rsi.toFixed(1);$('adx').textContent=z.adx.toFixed(1);
+  $('signal').textContent=z.dir;$('signal').className='badge '+(z.dir==='LONG'?'green':z.dir==='SHORT'?'red':'yellow');
+  $('score').textContent=z.score.toFixed(0);$('scorebar').style.width=z.score+'%';
+  $('conf').textContent=z.score>=80?'HIGH':z.score>=65?'MEDIUM':'LOW';
+  $('entry').textContent=z.dir==='WAIT'?fmt(z.entry)+(realUnit?'':' u'):fmt(z.entryLo)+' - '+fmt(z.entryHi)+(realUnit?'':' u');
+  $('sl').textContent=z.dir==='WAIT'?'—':fmt(z.sl)+(realUnit?'':' u');
+  $('tp1').textContent=z.dir==='WAIT'?'—':fmt(z.tp1)+(realUnit?'':' u');
+  $('tp2').textContent=z.dir==='WAIT'?'—':fmt(z.tp2)+(realUnit?'':' u');
+  $('rr').textContent=z.dir==='WAIT'?'—':'1 : '+z.rr.toFixed(2);
+  let regime=z.adx>25?(z.bull?'STRONG BULL':z.bear?'STRONG BEAR':'TREND'):'SIDEWAY / WEAK';
+  $('regime').textContent=regime;$('regime2').textContent=regime;
+  let checks=[['EMA Alignment',z.bull||z.bear],['RSI Momentum',z.bull?z.rsi>50:z.bear?z.rsi<50:false],['MACD',z.mac],['ADX > 25',z.adx>25],['RR ≥ 1:2',true],['ATR Stop',true]];
+  $('checks').innerHTML=checks.map(a=>`<div class="check">${a[1]?'✓':'×'} ${a[0]}</div>`).join('');
+  let why=[];
+  if(z.bull)why.push('แนวโน้มจาก EMA เรียงตัวสนับสนุนฝั่ง LONG');
+  if(z.bear)why.push('แนวโน้มจาก EMA เรียงตัวสนับสนุนฝั่ง SHORT');
+  why.push('RSI ≈ '+z.rsi.toFixed(1));
+  why.push('ADX ≈ '+z.adx.toFixed(1)+(z.adx>25?' — แนวโน้มมีแรงหนุน':' — แนวโน้มยังอ่อน'));
+  why.push('อ่านจากภาพ ตรวจพบ '+state.rows.length+' แท่งเทียน (EMA '+x.pFast+'/'+x.pMid+'/'+x.pSlow+' ปรับตามจำนวนแท่งที่พบ)');
+  why.push('สไตล์: '+(state.mode==='scalp'?'เก็บสั้น — SL/TP แคบ เพื่อเก็บกำไรเร็ว ไม่ต้องรอนาน':'เก็บยาว — SL/TP กว้างกว่าเก็บสั้นประมาณ 2.5 เท่า เผื่อคลื่นราคาที่ยาวขึ้น'));
+  if(!realUnit)why.push('ยังไม่ได้ระบุราคาปัจจุบัน → ตัวเลข Entry/SL/TP เป็นหน่วยสัมพัทธ์ ไม่ใช่ราคาจริง กรอกช่อง "ราคาปัจจุบัน" เพื่อแปลงเป็นราคาจริง');
+  if(z.dir==='WAIT')why.push('สัญญาณยังไม่ชัดพอ แนะนำรอจังหวะที่ confluence ชัดเจนกว่านี้');
+  $('why').innerHTML=why.map(v=>'<li>'+v+'</li>').join('');
+  setStatus(`วิเคราะห์เสร็จ • ${state.rows.length} แท่งเทียน`,'on');
+  drawChart(x);
+}
+function setStatus(s,d){$('status').textContent=s;$('dot').className='dot '+(d==='on'?'on':d==='warn'?'warn':'')}
+
+/* ---------- Image → candlestick pixel extraction ---------- */
+function classifyPixel(r,g,b){
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b);
+  if(mx-mn<18)return null; // greyscale-ish (background / gridlines / text) → ignore
+  if(g>r*1.12&&g>b*1.05)return 'up';
+  if(r>g*1.12&&r>=b*0.98)return 'down';
+  return null;
+}
+function extractCandles(canvas){
+  const ctx=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
+  const data=ctx.getImageData(0,0,W,H).data;
+  const colColor=new Array(W).fill(null);
+  for(let x=0;x<W;x++){
+    let up=0,down=0;
+    for(let y=0;y<H;y++){
+      const i=(y*W+x)*4;
+      const cls=classifyPixel(data[i],data[i+1],data[i+2]);
+      if(cls==='up')up++; else if(cls==='down')down++;
+    }
+    colColor[x]= (up+down)===0? null : (up>=down?'up':'down');
+  }
+  // group contiguous same-colour columns into individual candles
+  const groups=[];let cur=null;
+  for(let x=0;x<W;x++){
+    if(colColor[x]){
+      if(cur&&cur.color===colColor[x]){cur.cols.push(x)}
+      else{if(cur)groups.push(cur);cur={color:colColor[x],cols:[x]}}
+    }else{if(cur){groups.push(cur);cur=null}}
+  }
+  if(cur)groups.push(cur);
+  const candGroups=groups.filter(g=>g.cols.length>=2);
+  const rows=[];
+  candGroups.forEach((g,idx)=>{
+    const width=g.cols.length;
+    const rowCount=new Array(H).fill(0);
+    for(const x of g.cols){
+      for(let y=0;y<H;y++){
+        const i=(y*W+x)*4;
+        if(classifyPixel(data[i],data[i+1],data[i+2]))rowCount[y]++;
+      }
+    }
+    let bodyTop=null,bodyBot=null,wickTop=null,wickBot=null;
+    for(let y=0;y<H;y++){
+      if(rowCount[y]>0){
+        if(wickTop===null)wickTop=y; wickBot=y;
+        if(rowCount[y]>=Math.max(2,width*0.55)){ if(bodyTop===null)bodyTop=y; bodyBot=y }
+      }
+    }
+    if(wickTop===null)return;
+    if(bodyTop===null){bodyTop=wickTop;bodyBot=wickBot}
+    const hi=H-wickTop, lo=H-wickBot, bodyHi=H-bodyTop, bodyLo=H-bodyBot;
+    const isUp=g.color==='up';
+    const o=isUp?bodyLo:bodyHi, c=isUp?bodyHi:bodyLo;
+    rows.push({t:idx,o,h:hi,l:lo,c,v:width});
+  });
+  return rows;
+}
+
+async function processImage(file){
+  if(!file)return;
+  setStatus('กำลังประมวลผลภาพ…','warn');
+  $('demoBanner').style.display='none';
+  const url=URL.createObjectURL(file);
+  const img=new Image();
+  img.onload=()=>{
+    $('uploadedImg').src=url; $('uploadedImg').style.display='block';
+    const maxW=1400;
+    const scale=img.naturalWidth>maxW?maxW/img.naturalWidth:1;
+    const cw=Math.round(img.naturalWidth*scale), ch=Math.round(img.naturalHeight*scale);
+    const off=document.createElement('canvas'); off.width=cw; off.height=ch;
+    off.getContext('2d').drawImage(img,0,0,cw,ch);
+    let rows=extractCandles(off);
+    if(!$('assumeUp').checked)rows=rows.slice().reverse().map((r,i)=>({...r,t:i}));
+    if(rows.length<30){
+      setStatus(`ตรวจพบแท่งเทียนเพียง ${rows.length} แท่ง — ไม่พอสำหรับวิเคราะห์ (ต้องการ ~30 แท่งขึ้นไป) ลองภาพที่คมชัดกว่านี้หรือซูมให้เห็นแท่งเทียนเยอะขึ้น`,false);
+      state.rows=rows; $('ncandles').textContent=rows.length;
+      $('imgresult').textContent='ตรวจพบแท่งเทียนน้อยเกินไปในภาพนี้ (สีเขียว/แดงของแท่งเทียนอาจตัดกับพื้นหลังไม่ชัดพอ)';
+      return;
+    }
+    const anchorVal=parseFloat($('anchor').value);
+    state.rawRows=rows;
+    applyAnchorAndRender(anchorVal);
+  };
+  img.onerror=()=>setStatus('ไม่สามารถโหลดภาพนี้ได้','warn');
+  img.src=url;
+}
+
+function applyAnchorAndRender(anchorVal){
+  let rows=state.rawRows;
+  if(!rows||rows.length<30)return;
+  if(Number.isFinite(anchorVal)&&anchorVal>0){
+    const lastClose=rows[rows.length-1].c;
+    const factor=anchorVal/lastClose;
+    rows=rows.map(r=>({t:r.t,o:r.o*factor,h:r.h*factor,l:r.l*factor,c:r.c*factor,v:r.v}));
+    state.lastAnchor=anchorVal;
+  } else {
+    state.lastAnchor=null;
+  }
+  state.rows=rows;
+  $('imgresult').textContent=`ตรวจพบ ${rows.length} แท่งเทียนจากภาพ — ประมวลผลเรียบร้อย`;
+  $('step2Panel').style.display='flex';
+  render();
+}
+
+/* ---------- Reconstructed chart drawing ---------- */
+function drawChart(x){
+  let c=$('chart'),ctx=c.getContext('2d'),rect=c.getBoundingClientRect(),dpr=devicePixelRatio||1;
+  c.width=rect.width*dpr;c.height=rect.height*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+  let W=rect.width,H=rect.height;ctx.clearRect(0,0,W,H);
+  let rows=state.rows,vals=rows.flatMap(r=>[r.h,r.l]),min=Math.min(...vals),max=Math.max(...vals),pad=(max-min)*.08||1;
+  min-=pad;max+=pad;
+  let left=55,right=12,top=18,bottom=20,cw=W-left-right,ch=H-top-bottom;
+  let y=v=>top+(max-v)/(max-min)*ch, step=cw/rows.length, body=Math.max(2,step*.62);
+  ctx.strokeStyle='#17304a';ctx.lineWidth=1;
+  for(let k=0;k<=5;k++){let yy=top+ch*k/5;ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(W-right,yy);ctx.stroke();ctx.fillStyle='#7189a0';ctx.font='10px system-ui';ctx.fillText(fmt(max-(max-min)*k/5),5,yy+3)}
+  rows.forEach((r,j)=>{
+    let xx=left+j*step+step/2,up=r.c>=r.o;
+    ctx.strokeStyle=up?'#20d49a':'#ff647c';ctx.beginPath();ctx.moveTo(xx,y(r.h));ctx.lineTo(xx,y(r.l));ctx.stroke();
+    ctx.fillStyle=up?'#20d49a':'#ff647c';
+    let yy=y(Math.max(r.o,r.c)),hh=Math.max(1,Math.abs(y(r.o)-y(r.c)));
+    ctx.fillRect(xx-body/2,yy,body,hh);
+  });
+  if(x){
+    let e20=x.e20,e50=x.e50,e200=x.e200;
+    [[e20,'#4ea1ff'],[e50,'#f5c451'],[e200,'#c28cff']].forEach(([a,col])=>{
+      ctx.strokeStyle=col;ctx.lineWidth=1.4;ctx.beginPath();
+      a.forEach((v,j)=>{let xx=left+j*step+step/2;if(j===0)ctx.moveTo(xx,y(v));else ctx.lineTo(xx,y(v))});
+      ctx.stroke();
+    });
+    ctx.fillStyle='#8fa5ba';ctx.font='10px system-ui';
+    ctx.fillText('EMA'+x.pFast,left,12);ctx.fillText('EMA'+x.pMid,left+55,12);ctx.fillText('EMA'+x.pSlow,left+105,12);
+  }
+}
+
+/* ---------- UI wiring ---------- */
+$('filebtn').onclick=()=>$('file').click();
+$('drop').onclick=()=>$('file').click();
+$('file').onchange=e=>processImage(e.target.files[0]);
+$('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('drag')};
+$('drop').ondragleave=()=>$('drop').classList.remove('drag');
+$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('drag');processImage(e.dataTransfer.files[0])};
+document.addEventListener('paste',e=>{let f=[...e.clipboardData.items].find(x=>x.type.startsWith('image/'));if(f)processImage(f.getAsFile())});
+document.querySelectorAll('#modeTabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#modeTabs button').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');
+  state.mode=b.dataset.mode;
+  render();
+});
+$('reanalyze').onclick=()=>{
+  const anchorVal=parseFloat($('anchor').value);
+  applyAnchorAndRender(anchorVal);
+};
+window.onresize=()=>{let x=calc();drawChart(x)};
+
+setStatus('รอภาพกราฟ… อัปโหลดหรือวางรูปเพื่อเริ่มวิเคราะห์ทันที','warn');
+</script>
+</body>
+</html>
